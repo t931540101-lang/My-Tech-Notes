@@ -20,10 +20,12 @@
         }
         .header-box {
             display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
             justify-content: space-between;
             align-items: center;
             background: #fff;
-            padding: 15px 25px;
+            padding: 15px 20px;
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
             margin-bottom: 20px;
@@ -31,13 +33,13 @@
         .month-ctrl {
             display: flex;
             align-items: center;
-            gap: 20px;
+            gap: 16px;
             font-weight: 900;
-            font-size: 1.4rem;
+            font-size: 1.3rem;
             color: #2c3e50;
         }
         .btn-nav {
-            padding: 8px 18px;
+            padding: 8px 16px;
             cursor: pointer;
             background: #f8f9fa;
             border: 1px solid #ddd;
@@ -137,6 +139,50 @@
         .val-夜 { color: #4a148c; background: #f3e5f5; }
         .val-休, .val-例, .val-❌ { color: #b71c1c; background: #ffebee; }
         .val-特 { color: #f57f17; background: #fffde7; }
+
+        /* 最下方說明區塊（支援手機窄螢幕自動換行） */
+        .footer-note {
+            margin-top: 18px;
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px 48px;
+            font-size: 14px;
+            line-height: 1.7;
+            color: #2c3e50;
+        }
+        .note-col {
+            flex: 1 1 240px;
+            min-width: 220px;
+        }
+        .note-title {
+            font-weight: 900;
+            margin-bottom: 6px;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+        }
+        .editable-note {
+            white-space: pre-line;
+            outline: none;
+            border-radius: 6px;
+            padding: 4px 6px;
+            margin-left: -6px;
+        }
+        .can-edit .editable-note {
+            background: #fffde7;
+            border: 1px dashed #fbc02d;
+            cursor: text;
+        }
+        .note-hint {
+            width: 100%;
+            font-size: 12px;
+            color: #777;
+            margin-top: -10px;
+        }
     </style>
 </head>
 <body>
@@ -160,6 +206,23 @@
     </table>
 </div>
 
+<!-- 最下方說明區塊 -->
+<div class="footer-note" id="footerNote">
+    <div class="note-col">
+        <div class="note-title">班別與時間：</div>
+        <div class="editable-note" id="noteShiftTime" oninput="saveFooterNote()">日班A班：07:00-19:00
+夜班B班：19:00-07:00
+夜班C班：17:00-05:00</div>
+    </div>
+    <div class="note-col">
+        <div class="note-title">代號說明：</div>
+        <div class="editable-note" id="noteShiftCode" oninput="saveFooterNote()">例假 (例假日) -> D1 / E1 / C1
+休息日 (休息日) -> D2 / E2 / C2
+國定假日 (國定假日) -> D3 / E3 / C3</div>
+    </div>
+    <div class="note-hint" id="noteHint">※ 切換為「🔓 編輯中」即可直接修改下方說明，並自動存檔於本機瀏覽器。</div>
+</div>
+
 <script>
     const firebaseConfig = {
         apiKey: "AIzaSyB2_tKKsVT4kdW7PPkJgI9O7S1YdCWor48",
@@ -171,8 +234,10 @@
     const db = firebase.database();
 
     let curYear = 2026;
-    let curMonth = 2; // 0 = 1月, 2 = 3月
+    let curMonth = 11; // 0 = 1月, 11 = 12月
     let isEditing = false;
+
+    const NOTE_STORAGE_KEY = "k9_roster_footer_note_v1";
 
     const staffData = [
         { group: "總務", name: "盧家慶" },
@@ -183,6 +248,36 @@
         { group: "總務", name: "魏榮志" }
     ];
     const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
+
+    function loadFooterNote() {
+        const saved = localStorage.getItem(NOTE_STORAGE_KEY);
+        if (!saved) return;
+        try {
+            const parsed = JSON.parse(saved);
+            if (typeof parsed.shiftTime === "string") {
+                document.getElementById("noteShiftTime").innerText = parsed.shiftTime;
+            }
+            if (typeof parsed.shiftCode === "string") {
+                document.getElementById("noteShiftCode").innerText = parsed.shiftCode;
+            }
+        } catch (e) {
+            console.warn("讀取底部說明快取失敗：", e);
+        }
+    }
+
+    function saveFooterNote() {
+        const payload = {
+            shiftTime: document.getElementById("noteShiftTime").innerText,
+            shiftCode: document.getElementById("noteShiftCode").innerText
+        };
+        localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(payload));
+    }
+
+    function syncNoteEditableState() {
+        const editable = isEditing ? "true" : "false";
+        document.getElementById("noteShiftTime").setAttribute("contenteditable", editable);
+        document.getElementById("noteShiftCode").setAttribute("contenteditable", editable);
+    }
 
     function initTable() {
         const dHead = document.getElementById('dateHeader');
@@ -274,14 +369,18 @@
             document.body.classList.add('can-edit');
             document.getElementById('lockBtn').innerText = "🔓 編輯中";
             document.getElementById('lockBtn').classList.add('unlocked');
+            syncNoteEditableState();
         } else if (isEditing) {
             isEditing = false;
             document.body.classList.remove('can-edit');
             document.getElementById('lockBtn').innerText = "🔒 唯讀模式";
             document.getElementById('lockBtn').classList.remove('unlocked');
+            syncNoteEditableState();
         }
     }
 
+    loadFooterNote();
+    syncNoteEditableState();
     initTable();
 </script>
 </body>
