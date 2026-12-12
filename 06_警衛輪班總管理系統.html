@@ -74,7 +74,7 @@
         }
         table {
             border-collapse: collapse;
-            min-width: 1800px;
+            min-width: 1950px;
             width: 100%;
             table-layout: fixed;
         }
@@ -99,22 +99,35 @@
             width: 44px;
         }
 
-        /* 鎖定姓名與組別 */
-        .sticky-left {
+        /* 鎖定左側 4 欄（組別 / 班別 / 員工代號 / 姓名） */
+        .sticky-1 {
             position: sticky;
             left: 0;
             background: #fff !important;
             z-index: 5;
-            border-right: 2px solid #999 !important;
             width: 60px;
         }
-        .sticky-left-2 {
+        .sticky-2 {
             position: sticky;
             left: 60px;
             background: #fff !important;
             z-index: 5;
-            border-right: 2px solid #ccc !important;
-            width: 90px;
+            width: 80px;
+        }
+        .sticky-3 {
+            position: sticky;
+            left: 140px;
+            background: #fff !important;
+            z-index: 5;
+            width: 85px;
+        }
+        .sticky-4 {
+            position: sticky;
+            left: 225px;
+            background: #fff !important;
+            z-index: 5;
+            border-right: 2px solid #999 !important;
+            width: 85px;
         }
 
         input {
@@ -210,9 +223,9 @@
 <div class="footer-note" id="footerNote">
     <div class="note-col">
         <div class="note-title">班別與時間：</div>
-        <div class="editable-note" id="noteShiftTime" oninput="saveFooterNote()">日班A班：07:00-19:00
-夜班B班：19:00-07:00
-夜班C班：17:00-05:00</div>
+        <div class="editable-note" id="noteShiftTime" oninput="saveFooterNote()">日班B班：07:00-19:00
+夜班E班：19:00-07:00
+夜班B班：17:00-05:00</div>
     </div>
     <div class="note-col">
         <div class="note-title">代號說明：</div>
@@ -240,12 +253,12 @@
     const NOTE_STORAGE_KEY = "k9_roster_footer_note_v1";
 
     const staffData = [
-        { group: "總務", name: "盧家慶" },
-        { group: "總務", name: "何鴻隆" },
-        { group: "總務", name: "蔡易倫" },
-        { group: "總務", name: "邱鴻鈞" },
-        { group: "總務", name: "柳旭洲" },
-        { group: "總務", name: "魏榮志" }
+        { group: "總務", shift: "日班B班", empId: "D0762", name: "盧家慶" },
+        { group: "總務", shift: "日班B班", empId: "D03807", name: "何鴻隆" },
+        { group: "總務", shift: "日班B班", empId: "D1079", name: "蔡易倫" },
+        { group: "總務", shift: "夜班E班", empId: "D03806", name: "邱鴻鈞" },
+        { group: "總務", shift: "夜班E班", empId: "D04132", name: "柳旭洲" },
+        { group: "總務", shift: "夜班B班", empId: "D03733", name: "魏榮志" }
     ];
     const weekNames = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -284,8 +297,18 @@
         const wHead = document.getElementById('weekHeader');
         const tbody = document.getElementById('rosterBody');
 
-        dHead.innerHTML = `<th class="sticky-left">組別</th><th class="sticky-left-2">姓名</th>`;
-        wHead.innerHTML = `<th class="sticky-left">-</th><th class="sticky-left-2">-</th>`;
+        dHead.innerHTML = `
+            <th class="sticky-1">組別</th>
+            <th class="sticky-2">班別</th>
+            <th class="sticky-3">員工代號</th>
+            <th class="sticky-4">姓名</th>
+        `;
+        wHead.innerHTML = `
+            <th class="sticky-1">-</th>
+            <th class="sticky-2">-</th>
+            <th class="sticky-3">-</th>
+            <th class="sticky-4">-</th>
+        `;
         tbody.innerHTML = '';
 
         document.getElementById('currentMonthDisplay').innerText = `${curYear}年 ${curMonth + 1}月`;
@@ -313,7 +336,12 @@
 
         staffData.forEach(p => {
             const tr = document.createElement('tr');
-            let rowHtml = `<td class="sticky-left">${p.group}</td><td class="sticky-left-2"><b>${p.name}</b></td>`;
+            let rowHtml = `
+                <td class="sticky-1">${p.group}</td>
+                <td class="sticky-2">${p.shift}</td>
+                <td class="sticky-3">${p.empId}</td>
+                <td class="sticky-4"><b>${p.name}</b></td>
+            `;
             for (let d = 1; d <= daysInMonth; d++) {
                 rowHtml += `<td><input id="${curYear}_${curMonth + 1}_${p.name}_${d}" onchange="saveShift('${p.name}', ${d}, this.value.trim())"></td>`;
             }
