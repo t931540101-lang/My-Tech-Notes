@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>M-Security 旗艦版 | 台灣精銳</title>
 
-    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 
     <style>
         :root {
@@ -194,6 +194,7 @@
         <div class="login-card">
             <h3 style="color: #1d4ed8; margin: 0 0 16px;">值勤人員登入</h3>
             <input type="text" id="officerName" placeholder="請輸入值勤人員姓名" autocomplete="name">
+            <input type="password" id="officerPwd" placeholder="授權碼／密碼（若未啟用可留空）" style="display:none;">
             <button class="btn-full" onclick="handleLogin()">進入系統</button>
         </div>
     </div>
@@ -283,13 +284,21 @@
     </div>
 
     <script>
+        // 若要核對後台 guard_accounts 密碼，將 REQUIRE_GUARD_PASSWORD 改為 true
+        const REQUIRE_GUARD_PASSWORD = false;
+
         const firebaseConfig = {
             apiKey: "AIzaSyB2_tKKsVT4kdW7PPkJgI907S1YdCWor48",
             databaseURL: "https://factor-security-d1965-default-rtdb.firebaseio.com",
-            projectId: "factor-security-d1965"
+            projectId: "factor-security-d1965",
+            appId: "1:864846943143:web:4cfa18cd20d2f712225c82"
         };
-        firebase.initializeApp(firebaseConfig);
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
+
+        if (REQUIRE_GUARD_PASSWORD) {
+            document.getElementById('officerPwd').style.display = 'block';
+        }
 
         const STORAGE_KEYS = {
             officer: 'm_security_officer_name',
@@ -303,12 +312,40 @@
         let html5QrCode = null;
         let isScanning = false;
 
-        function handleLogin() {
+        function safeKey(str) {
+            return String(str || "").trim().replace(/[.#$\[\]\/]/g, "_");
+        }
+
+        async function handleLogin() {
             const name = document.getElementById('officerName').value.trim();
             if (!name) {
                 alert('請輸入值勤人員姓名！');
                 return;
             }
+
+            if (REQUIRE_GUARD_PASSWORD) {
+                const pwd = document.getElementById('officerPwd').value.trim();
+                if (!pwd) {
+                    alert('請輸入授權碼／密碼！');
+                    return;
+                }
+                try {
+                    const snap = await db.ref('guard_accounts/' + safeKey(name)).once('value');
+                    if (!snap.exists()) {
+                        alert('查無此值勤人員授權，請洽 HQ 指揮中心！');
+                        return;
+                    }
+                    const account = snap.val() || {};
+                    if (String(account.password || "").trim() !== pwd) {
+                        alert('授權碼／密碼錯誤！');
+                        return;
+                    }
+                } catch (e) {
+                    alert('連線驗證失敗，請檢查網路狀態！');
+                    return;
+                }
+            }
+
             localStorage.setItem(STORAGE_KEYS.officer, name);
             currentOfficerName = name;
             showSystem();
@@ -325,6 +362,7 @@
         if (currentOfficerName) showSystem();
 
         function switchTab(tabId, el) {
+            if (isScanning) closeScanner();
             document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             el.classList.add('active');
