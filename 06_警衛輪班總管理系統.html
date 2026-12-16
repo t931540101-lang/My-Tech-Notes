@@ -148,9 +148,9 @@
         }
 
         /* 班別配色 */
-        .val-日 { color: #0d47a1; background: #e3f2fd; }
+        .val-日, .val-A, .val-B { color: #0d47a1; background: #e3f2fd; }
         .val-夜 { color: #4a148c; background: #f3e5f5; }
-        .val-休, .val-例, .val-❌ { color: #b71c1c; background: #ffebee; }
+        .val-休, .val-例, .val-國, .val-❌ { color: #b71c1c; background: #ffebee; }
         .val-特 { color: #f57f17; background: #fffde7; }
 
         /* 最下方說明區塊（支援手機窄螢幕自動換行） */
@@ -353,6 +353,40 @@
         listenToData(daysInMonth);
     }
 
+    // 依目前實際使用的班別代號分類統計
+    function classifyShift(rawVal) {
+        const val = (rawVal || "").trim();
+        if (!val) return null;
+
+        // 夜班：包含「夜」字（如 夜B、夜E、夜班）
+        if (val.includes("夜")) return "night";
+
+        // 休假類：例假、休假、國定假日、特休、休、例、❌
+        if (
+            val.includes("例假") ||
+            val.includes("休假") ||
+            val.includes("國定假日") ||
+            val.includes("特休") ||
+            val.includes("休") ||
+            val.includes("例") ||
+            val.includes("特") ||
+            val.includes("❌")
+        ) {
+            return "off";
+        }
+
+        // 白班：A班、B班、日班，或以 A / B / 日 開頭的代號
+        if (
+            val.includes("日") ||
+            val.startsWith("A") ||
+            val.startsWith("B")
+        ) {
+            return "day";
+        }
+
+        return null;
+    }
+
     function listenToData(days) {
         db.ref('guardSchedules').off();
         db.ref('guardSchedules').on('value', (snapshot) => {
@@ -367,10 +401,12 @@
                         el.value = val;
                         el.className = "";
                         if (val) el.classList.add('val-' + val.substring(0, 1));
-                        if (val.includes("日")) dc++;
-                        else if (val.includes("夜")) nc++;
-                        else if (val !== "") oc++;
                     }
+
+                    const type = classifyShift(val);
+                    if (type === "day") dc++;
+                    else if (type === "night") nc++;
+                    else if (type === "off") oc++;
                 }
                 document.getElementById(`sd_${p.name}`).innerText = dc;
                 document.getElementById(`sn_${p.name}`).innerText = nc;
