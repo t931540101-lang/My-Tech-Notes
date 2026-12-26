@@ -49,9 +49,9 @@
             </div>
             <span class="input-label" style="margin-top:15px;">班別選擇</span>
             <div class="shift-selector">
-                <button class="shift-btn active" id="shift-early" onclick="setShift('early')">早班 07:00-1900</button>
-                <button class="shift-btn" id="shift-mid" onclick="setShift('mid')">中班 17:00-05:00</button>
-                <button class="shift-btn" id="shift-night" onclick="setShift('night')">晚班 19:00-07:00</button>
+                <button class="shift-btn active" id="shift-early" onclick="setShift('early')">A班 07:00-1900</button>
+                <button class="shift-btn" id="shift-mid" onclick="setShift('mid')">B班 17:00-05:00</button>
+                <button class="shift-btn" id="shift-night" onclick="setShift('night')">C班 19:00-07:00</button>
             </div>
         </div>
 
@@ -87,9 +87,9 @@
 
         let currentShift = 'early';
         const shiftTimes = {
-            'early': { name: '早班', limit: 7 },
-            'mid': { name: '中班', limit: 17 },
-            'night': { name: '晚班', limit: 19 }
+            'early': { name: 'A班', limit: 7 },
+            'mid': { name: 'B班', limit: 17 },
+            'night': { name: 'C班', limit: 19 }
         };
 
         function updateClock() {
