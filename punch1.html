@@ -7,6 +7,248 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <style>
+        /* 打卡系統前端 修正版 2026-12-26：框架照原來留著，只修裡面的問題 */
+        :root {
+            --bg: #f4f7f9; --primary: #1e3a8a; --card-bg: #ffffff;
+            --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
+            --text-main: #1e293b; --text-sub: #64748b;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, "Microsoft JhengHei", sans-serif; background: var(--bg); margin: 0; padding: 0; color: var(--text-main); }
+        .header { background: var(--primary); color: white; padding: 18px; text-align: center; font-size: 20px; font-weight: 900; letter-spacing: 2px; }
+        .container { padding: 15px; }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .card-title { font-size: 14px; color: var(--primary); font-weight: 900; margin-bottom: 15px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; }
+        .input-label { display: block; font-size: 12px; font-weight: bold; color: var(--text-sub); margin-bottom: 5px; }
+        .input-field { width: 100%; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 16px; font-weight: bold; outline: none; }
+        .shift-selector { display: flex; gap: 10px; margin-top: 5px; }
+        .shift-btn { flex: 1; padding: 10px; border: 1.5px solid #cbd5e1; background: transparent; border-radius: 8px; font-weight: bold; color: var(--text-sub); cursor: pointer; }
+        .shift-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .clock-display { text-align: center; font-size: 48px; font-weight: 900; color: var(--primary); margin: 10px 0; }
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn-punch { padding: 20px 0; border: none; border-radius: 12px; font-size: 20px; font-weight: 900; color: white; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+        .btn-punch:disabled { opacity: .45; cursor: not-allowed; }
+        .btn-in { background: var(--success); }
+        .btn-out { background: var(--danger); }
+        .log-list { max-height: 150px; overflow-y: auto; }
+        .log-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; }
+        .badge-in { background: var(--success); }
+        .badge-out { background: var(--danger); }
+        .badge-late { background: var(--warning); color: #000; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">台灣精銳 警衛人員打卡系統</div>
+
+    <div class="container">
+        <div class="card">
+            <h3 class="card-title">🧑‍✈️ 值勤人員登錄</h3>
+            <div style="display: flex; gap: 10px;">
+                <div style="flex: 1;"><span class="input-label">姓名</span><input type="text" id="empName" class="input-field" placeholder="姓名" onchange="saveProfile()"></div>
+                <div style="flex: 1;"><span class="input-label">工號</span><input type="text" id="empId" class="input-field" placeholder="工號" onchange="saveProfile()"></div>
+            </div>
+            <span class="input-label" style="margin-top:15px;">班別選擇</span>
+            <div class="shift-selector">
+                <button class="shift-btn active" id="shift-early" onclick="setShift('early')">A班 07:00-19:00</button>
+                <button class="shift-btn" id="shift-mid" onclick="setShift('mid')">日B班 19:00-07:00</button>
+                <button class="shift-btn" id="shift-night" onclick="setShift('night')">C班 17:00-05:00</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title" style="text-align: center;">⏱️ 系統對時</h3>
+            <div class="clock-display" id="clockDisplay">00:00:00</div>
+            <div class="btn-grid">
+                <button class="btn-punch btn-in" id="btnIn" onclick="executePunch('IN')">上班打卡</button>
+                <button class="btn-punch btn-out" id="btnOut" onclick="executePunch('OUT')">下班打卡</button>
+            </div>
+            <p style="text-align: center; font-size: 12px; color: var(--text-sub); margin-top: 10px;" id="connStatus">🟡 正在連線 HQ 雲端差勤庫...</p>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">📋 本機打卡日誌 (同步 HQ)</h3>
+            <div class="log-list" id="logList"></div>
+        </div>
+    </div>
+
+    <script>
+        // 打卡系統前端 修正版 2026-12-26
+        // 修了：1) 班別改回你們警衛的：A班 07:00-19:00、日B班 19:00-07:00、C班 17:00-05:00。原本 B 班跟 C 班的時間寫反了，A 班還少一個冒號
+        //       2) 日期改成 YYYY-MM-DD（例如 2026-12-26），跟出勤後台的日期篩選同一個格式，原本是 2026/12/26，後台用日期篩永遠篩不到
+        //       3) 專案留在 black-obsidian-project — 打卡資料本來就在那邊，後台也是讀那邊
+        //       4) 擋重複打卡：已經打了上班、還沒打下班，就不能再打一次上班；沒打上班也不能直接打下班。夜班跨夜也算得進去（看最近一筆，不是只看今天）
+        //       5) 時間改用雲端對時（Firebase serverTimeOffset），手機時間調快調慢不會跟著改打卡時間
+        //       6) 沒網路或寫入失敗會跳提醒，不會按了沒反應、讓人以為打到了；寫入時按鈕會先鎖住，不怕連點兩下打兩筆
+        //       7) 班別會記住，關掉重開還是上次選的那個班，不再每次都跳回 A 班
+        //       8) 下面那行連線狀態是真的去連雲端測出來的，不再寫死「已連線」
+        //       9) 打卡紀錄改用 textContent 顯示，不怕名字裡有引號壞掉
+        // 還沒修的（要老闆你決定）：姓名工號還是自己打，沒有對帳號驗證，幫別人打卡系統擋不住。
+        // 要擋的話要每個人登入密碼才能打卡，警衛現場按會多一步，你先用用看，覺得需要再加。
+        function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAOGNz_ac-9DsJH-xi8-viSXIPSjAZ7mDs",
+            authDomain: "black-obsidian-project.firebaseapp.com",
+            databaseURL: "https://black-obsidian-project-default-rtdb.firebaseio.com",
+            projectId: "black-obsidian-project",
+            storageBucket: "black-obsidian-project.firebasestorage.app",
+            messagingSenderId: "438491554810",
+            appId: "1:438491554810:web:cdc782c7d4df031f8d3a43"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentShift = localStorage.getItem('punch_shift') || 'early';
+        const shiftTimes = {
+            'early': { name: 'A班', limit: 7 },
+            'mid': { name: '日B班', limit: 19 },
+            'night': { name: 'C班', limit: 17 }
+        };
+
+        // 雲端對時：serverTimeOffset 是雲端時間跟手機時間的差，用它算出真正的現在
+        let serverOffset = 0;
+        db.ref('.info/serverTimeOffset').on('value', function(snap){ serverOffset = snap.val() || 0; });
+        function nowServer(){ return new Date(Date.now() + serverOffset); }
+        function pad(n){ return String(n).padStart(2, '0'); }
+        function dateStr(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+        function updateClock() {
+            const now = nowServer();
+            document.getElementById('clockDisplay').innerText = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+        }
+        setInterval(updateClock, 1000);
+
+        // 真的連線狀態：連得上 .info/connected 就顯示已連線，斷線就顯示未連線
+        db.ref('.info/connected').on('value', function(snap){
+            document.getElementById('connStatus').innerText = snap.val() === true
+                ? '🟢 已連線至 HQ 雲端差勤庫'
+                : '🔴 未連線，請檢查網路 — 現在打卡可能寫不上去';
+        });
+
+        window.onload = function() {
+            document.getElementById('empName').value = localStorage.getItem('punch_name') || '';
+            document.getElementById('empId').value = localStorage.getItem('punch_id') || '';
+            setShift(currentShift);
+            updateClock();
+            renderLogs();
+        };
+
+        function saveProfile() {
+            localStorage.setItem('punch_name', document.getElementById('empName').value.trim());
+            localStorage.setItem('punch_id', document.getElementById('empId').value.trim());
+        }
+
+        function setShift(shift) {
+            currentShift = shift;
+            localStorage.setItem('punch_shift', shift);
+            document.querySelectorAll('.shift-btn').forEach(function(btn){ btn.classList.remove('active'); });
+            document.getElementById('shift-' + shift).classList.add('active');
+        }
+
+        function setBusy(busy){
+            document.getElementById('btnIn').disabled = busy;
+            document.getElementById('btnOut').disabled = busy;
+        }
+
+        // 查這個人最近一筆打卡：是上班還沒下班，還是已經下班了
+        async function lastPunchState(empId){
+            const snap = await db.ref('attendance_logs').once('value');
+            let last = null;
+            snap.forEach(function(child){
+                const v = child.val() || {};
+                if(String(v.empId || '').trim() !== empId) return;
+                if(!last || (v.timestamp || 0) > (last.timestamp || 0)) last = v;
+            });
+            return last; // null = 從來沒打過；last.type 是 'IN' 表示還在班上，'OUT' 表示已下班
+        }
+
+        async function executePunch(type) {
+            const name = document.getElementById('empName').value.trim();
+            const empId = document.getElementById('empId').value.trim();
+            if(!name || !empId) return alert("⚠️ 請輸入姓名與工號！");
+
+            const now = nowServer();
+            const timeStr = pad(now.getHours()) + ":" + pad(now.getMinutes());
+            const limit = shiftTimes[currentShift].limit;
+            const isLate = type === 'IN' && (now.getHours() > limit || (now.getHours() === limit && now.getMinutes() > 0));
+
+            if(!confirm('確認記錄【' + (type === 'IN' ? '上班' : '下班') + '】' + (isLate ? '（已超過上班時間，會標遲到）' : '') + '？')) return;
+
+            setBusy(true);
+            try {
+                const last = await lastPunchState(empId);
+                if(type === 'IN' && last && last.type === 'IN'){
+                    alert('⚠️ 你已經打過上班卡了（' + esc(last.date || '') + ' ' + esc(last.time || '') + '），還沒打下班，不能再打一次上班。');
+                    return;
+                }
+                if(type === 'OUT' && (!last || last.type === 'OUT')){
+                    alert('⚠️ 你還沒打上班卡，不能直接打下班。請先打上班卡。');
+                    return;
+                }
+                const logData = {
+                    name: name, empId: empId, isLate: isLate, type: type,
+                    date: dateStr(now),
+                    time: timeStr,
+                    shift: shiftTimes[currentShift].name,
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                };
+                await db.ref('attendance_logs').push(logData);
+                const localLogs = JSON.parse(localStorage.getItem('punch_logs') || '[]');
+                localLogs.push({ name: name, empId: empId, isLate: isLate, type: type, date: logData.date, time: timeStr, shift: logData.shift });
+                localStorage.setItem('punch_logs', JSON.stringify(localLogs));
+                renderLogs();
+                alert("✅ 打卡成功！");
+            } catch(e) {
+                alert('❌ 打卡失敗，資料沒有寫進雲端：' + (e && e.message ? e.message : '網路問題') + '\n請檢查網路再打一次。');
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        function renderLogs() {
+            const logs = JSON.parse(localStorage.getItem('punch_logs') || '[]');
+            const listEl = document.getElementById('logList');
+            listEl.innerHTML = '';
+            if(!logs.length){
+                listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:13px;">尚無今日紀錄</div>';
+                return;
+            }
+            logs.slice().reverse().forEach(function(log){
+                const row = document.createElement('div');
+                row.className = 'log-item';
+                const left = document.createElement('div');
+                const badge = document.createElement('span');
+                badge.className = 'badge ' + (log.type === 'IN' ? 'badge-in' : 'badge-out');
+                badge.textContent = log.type === 'IN' ? '上班' : '下班';
+                left.appendChild(badge);
+                if(log.isLate){
+                    const late = document.createElement('span');
+                    late.className = 'badge badge-late';
+                    late.textContent = '遲到';
+                    left.appendChild(late);
+                }
+                const t = document.createElement('div');
+                t.style.cssText = 'font-family:monospace; font-weight:bold;';
+                t.textContent = (log.date || '') + ' ' + (log.time || '');
+                row.appendChild(left);
+                row.appendChild(t);
+                listEl.appendChild(row);
+            });
+        }
+    </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>M-Security 打卡系統</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
         :root {
             --bg: #f4f7f9; --primary: #1e3a8a; --card-bg: #ffffff;
             --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
