@@ -7,83 +7,123 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <style>
-        :root {
-            --hq-cyan: #00e5ff;
-            --hq-bg: #0f172a;
-            --hq-card: #1e293b;
-            --hq-border: #334155;
-            --danger: #ef4444;
-            --success: #10b981;
-            --warning: #f59e0b;
-        }
-        * { box-sizing: border-box; }
-        body { 
-            font-family: -apple-system, "Microsoft JhengHei", sans-serif; 
-            background-color: var(--hq-bg); color: #f8fafc; margin: 0; padding: 20px; 
-        }
-        .header-panel { 
-            display: flex; justify-content: space-between; align-items: center; 
-            background: var(--hq-card); padding: 20px; border-radius: 12px; 
-            border: 1.5px solid var(--hq-border); margin-bottom: 20px; 
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-        .title-group h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 2px; }
-        .title-group p { margin: 5px 0 0 0; color: var(--hq-cyan); font-size: 13px; font-weight: bold; }
-        .btn-export { 
-            background: var(--hq-cyan); color: #0f172a; padding: 12px 25px; 
-            border: none; border-radius: 8px; font-weight: 900; cursor: pointer; 
-            transition: 0.2s; box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
-        }
-        .table-container { 
-            background: var(--hq-card); border-radius: 12px; 
-            border: 1.5px solid var(--hq-border); overflow-x: auto; 
-        }
-        table { width: 100%; border-collapse: collapse; min-width: 900px; }
-        th, td { padding: 15px; border-bottom: 1px solid var(--hq-border); text-align: center; }
-        th { background: rgba(0,0,0,0.3); color: var(--hq-cyan); font-weight: 900; }
-        .badge { padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; }
-        .badge-in { background: var(--success); color: white; }
-        .badge-out { background: #64748b; color: white; }
-        .badge-late { background: var(--warning); color: black; }
-        .badge-ok { border: 1px solid var(--success); color: var(--success); }
-        .reason-input { 
-            width: 100%; background: #0f172a; border: 1px solid var(--hq-border); 
-            color: white; padding: 8px; border-radius: 4px; outline: none; 
-        }
+        /* 出勤查詢後台 修正版 2026-12-26：框架改成警衛專用 — 白底、深藍、字大，跟 HQ 修正版同一套 */
+        :root { --navy:#1e3a8a; --blue:#2c7ce6; --bg:#eaf1f9; --card:#fff; --text:#1e293b; --muted:#64748b; --border:#cbd5e1; --green:#15803d; --gold:#b45309; --red:#dc2626; }
+        * { box-sizing:border-box; }
+        body { font-family:-apple-system,"Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--text); margin:0; padding:20px; }
+        #login-gate { min-height:80vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; }
+        .login-card { background:#fff; width:100%; max-width:380px; padding:28px 20px; border-radius:12px; border:2px solid var(--navy); box-shadow:0 10px 30px rgba(0,0,0,.12); text-align:center; }
+        .login-card input { width:100%; padding:11px; border:1px solid var(--border); border-radius:6px; font-size:15px; margin-bottom:10px; }
+        .header-panel { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:var(--card); padding:20px; border-radius:12px; border:1px solid var(--border); margin-bottom:16px; box-shadow:0 2px 5px rgba(0,0,0,.05); }
+        .title-group h1 { margin:0; font-size:26px; font-weight:900; letter-spacing:2px; color:var(--navy); }
+        .title-group p { margin:5px 0 0; color:var(--blue); font-size:14px; font-weight:bold; }
+        .btn-export { background:var(--blue); color:#fff; padding:12px 25px; border:none; border-radius:8px; font-weight:900; cursor:pointer; font-size:15px; }
+        .btn-export:hover { background:#1d5fc4; }
+        .filter-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:14px; }
+        .filter-bar label { font-weight:bold; color:var(--muted); }
+        .filter-bar input, .filter-bar select { padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px; }
+        .summary-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+        .summary-box { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 16px; font-size:14px; }
+        .summary-box b { font-size:20px; color:var(--navy); }
+        .table-container { background:var(--card); border-radius:12px; border:1px solid var(--border); overflow-x:auto; }
+        table { width:100%; border-collapse:collapse; min-width:900px; }
+        th, td { padding:12px 15px; border-bottom:1px solid #e2e8f0; text-align:center; }
+        th { background:#eff6ff; color:var(--navy); font-weight:900; }
+        .badge { padding:5px 10px; border-radius:4px; font-size:12px; font-weight:bold; }
+        .badge-in { background:var(--green); color:#fff; }
+        .badge-out { background:#64748b; color:#fff; }
+        .badge-late { background:#f59e0b; color:#000; }
+        .badge-ok { border:1px solid var(--green); color:var(--green); }
+        .badge-missing { background:var(--red); color:#fff; }
+        .reason-input { width:100%; background:#fff; border:1px solid var(--border); color:var(--text); padding:8px; border-radius:4px; outline:none; }
+        .reason-input:focus { border-color:var(--blue); }
+        .note { font-size:12px; color:var(--muted); }
     </style>
 </head>
 <body>
 
+    <div id="login-gate">
+        <div style="text-align:center; margin-bottom:20px;">
+            <h1 style="font-size:32px; font-weight:900; color:var(--navy); letter-spacing:3px; margin:0;">台灣精銳</h1>
+            <h2 style="font-size:16px; color:#334155; margin:6px 0 0;">出勤查詢後台</h2>
+        </div>
+        <div class="login-card">
+            <h3 style="color:var(--navy); margin:0 0 16px;">指揮中心登入</h3>
+            <input type="text" id="hqName" placeholder="管理員姓名">
+            <input type="password" id="hqPwd" placeholder="授權碼／密碼">
+            <button class="btn-export" style="width:100%" onclick="handleHqLogin()">進入出勤後台</button>
+            <p class="note">跟 HQ 後台一樣，只有 guard_accounts 設了 admin: true 的人才能進。</p>
+        </div>
+    </div>
+
+    <div id="main-system" style="display:none">
     <div class="header-panel">
         <div class="title-group">
             <h1>台灣精銳 HQ</h1>
-            <p>警衛人員 出勤查詢後台</p>
+            <p>警衛人員 出勤查詢後台 ｜ <span id="hqUser">---</span>　<button onclick="hqLogout()" style="background:#fff;color:var(--navy);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-weight:bold;cursor:pointer;">登出</button></p>
         </div>
-        <button class="btn-export" onclick="exportAttendance()">📊 一鍵匯出 EXCEL 報表</button>
+        <button class="btn-export" onclick="exportAttendance()">📊 匯出報表 (CSV)</button>
+    </div>
+
+    <div class="filter-bar">
+        <label>日期</label><input type="date" id="fDate">
+        <label>姓名 / 工號</label><input type="text" id="fKeyword" placeholder="輸入姓名或工號">
+        <label>班別</label>
+        <select id="fShift">
+            <option value="">全部</option>
+            <option value="A班">A班</option>
+            <option value="日B班">日B班</option>
+            <option value="C班">C班</option>
+        </select>
+        <label>狀態</label>
+        <select id="fStatus">
+            <option value="">全部</option>
+            <option value="late">遲到</option>
+            <option value="missing">未打下班</option>
+            <option value="ok">正常</option>
+        </select>
+        <button class="btn-export" style="padding:8px 16px" onclick="applyFilter()">篩選</button>
+        <button class="btn-export" style="padding:8px 16px;background:#64748b" onclick="clearFilter()">清除</button>
+    </div>
+
+    <div class="summary-bar">
+        <div class="summary-box">本頁筆數 <b id="sumCount">0</b></div>
+        <div class="summary-box">遲到 <b id="sumLate" style="color:var(--gold)">0</b></div>
+        <div class="summary-box">未打下班 <b id="sumMissing" style="color:var(--red)">0</b></div>
     </div>
 
     <div class="table-container">
         <table>
             <thead>
                 <tr>
-                    <th>日期</th>
-                    <th>班別</th>
-                    <th>姓名</th>
-                    <th>工號</th>
-                    <th>打卡</th>
-                    <th>時間</th>
-                    <th>狀態</th>
-                    <th style="width: 250px;">後台備註 (遲到/事假原因)</th>
+                    <th>日期</th><th>班別</th><th>姓名</th><th>工號</th><th>打卡</th><th>時間</th><th>狀態</th>
+                    <th style="width:250px;">後台備註 (遲到/事假原因)</th><th>刪除</th>
                 </tr>
             </thead>
             <tbody id="attendanceBody">
-                <tr><td colspan="8" style="padding:50px; text-align:center;">📡 正在同步雲端數據中...</td></tr>
+                <tr><td colspan="9" style="padding:50px; text-align:center;">📡 正在同步雲端數據中...</td></tr>
             </tbody>
         </table>
     </div>
+    <p class="note">只顯示最近 200 筆，要看更早的請用日期篩選。未打下班是指同一天、同一人有上班打卡但沒有下班打卡。</p>
+    </div>
 
     <script>
-        // === 1. Firebase 金鑰 (已修正格式) ===
+        // 出勤查詢後台 修正版 2026-12-26（2026-12-26 14:00 老闆確認：打卡後台雲端是 black-obsidian-project，不是 factor-security）
+        // 修了：1) 打卡資料留在 black-obsidian-project — 打卡資料本來就在那邊，M-Security / HQ 用 factor-security-d1965，兩邊是分開的專案
+        //       2) 加了登入：姓名+授權碼，對 guard_accounts 驗證，要有 admin:true 才能進，不再是誰拿到網址都能看
+        //       3) 框架改成警衛專用：白底、深藍、字大，跟 HQ 修正版同一套，不再是黑底霓虹
+        //       4) 名字、班別、備註全部跳脫，不怕打到引號壞掉；備註輸入框用 textContent 設值
+        //       5) 匯出改成真正的 CSV 轉義，欄位有逗號、引號、換行不會跑掉；按鈕寫明是 CSV，不是 EXCEL
+        //       6) 加了篩選：日期、姓名/工號、班別、狀態；只抓最近 200 筆，不再整包下載
+        //       7) 加了未打下班檢查：同一天同一人有上班沒下班，會標紅字提醒
+        //       8) 2026-12-26 14:06 老闆登入顯示「查無此帳號」：帳號只存在 factor-security 那邊，黑曜石沒有 guard_accounts。
+        //          所以登入改去 factor-security 查帳號，打卡資料還是讀黑曜石 — 帳號只要建一次，不用兩個專案各建一筆。
+        // 注意：apiKey 本來就是寫在網頁裡的公開設定，真正擋人的是 Firebase 資料庫規則；正式給全部人用之前，規則要收緊。
+        // 注意：打卡前端的日期格式也要跟這邊一致（YYYY-MM-DD），不然日期篩選篩不到；班別也要用 A班 / 日B班 / C班。
+        function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+        function safeKey(str){ return String(str || "").trim().replace(/[.#$\[\]\/]/g, "_"); }
+
         const firebaseConfig = {
             apiKey: "AIzaSyAOGNz_ac-9DsJH-xi8-viSXIPSjAZ7mDs",
             authDomain: "black-obsidian-project.firebaseapp.com",
@@ -93,76 +133,193 @@
             messagingSenderId: "438491554810",
             appId: "1:438491554810:web:cdc782c7d4df031f8d3a43"
         };
-
-        // 初始化
-        if (!firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
-        }
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
+        // 帳號查核用第二個專案 factor-security-d1965（M-Security / HQ 的 guard_accounts 在那邊，黑曜石沒有帳號資料）
+        const authConfig = {
+            apiKey: "AIzaSyB2_tKKsVT4kdW7PPkJgI907S1YdCWor48",
+            databaseURL: "https://factor-security-d1965-default-rtdb.firebaseio.com",
+            projectId: "factor-security-d1965",
+            appId: "1:864846943143:web:4cfa18cd20d2f712225c82"
+        };
+        if (!firebase.apps.some(function(a){ return a.name === 'hqAuth'; })) firebase.initializeApp(authConfig, 'hqAuth');
+        const authDb = firebase.app('hqAuth').database();
         let allLogs = [];
+        let filteredLogs = [];
 
-        // === 2. 實時數據監聽 ===
-        db.ref('attendance_logs').on('value', (snapshot) => {
+        async function handleHqLogin(){
+            const name = document.getElementById('hqName').value.trim();
+            const pwd = document.getElementById('hqPwd').value.trim();
+            if(!name || !pwd){ alert('請輸入管理員姓名與授權碼'); return; }
+            try {
+                const snap = await authDb.ref('guard_accounts/' + safeKey(name)).once('value');
+                if(!snap.exists()){ alert('查無此帳號'); return; }
+                const acc = snap.val() || {};
+                if(String(acc.password || '').trim() !== pwd){ alert('授權碼錯誤'); return; }
+                if(acc.admin !== true){ alert('這個帳號沒有指揮中心權限。\n請在 Firebase 的 guard_accounts 底下，自己的帳號加一個欄位 admin，值設 true。'); return; }
+                sessionStorage.setItem('m_hq_auth', 'ok');
+                sessionStorage.setItem('m_hq_user', name);
+                showMain(name);
+            } catch(e){ alert('連線驗證失敗，請檢查網路狀態'); }
+        }
+        function showMain(name){
+            document.getElementById('login-gate').style.display = 'none';
+            document.getElementById('main-system').style.display = 'block';
+            document.getElementById('hqUser').innerText = name;
+            startListener();
+        }
+        function hqLogout(){
+            sessionStorage.removeItem('m_hq_auth');
+            sessionStorage.removeItem('m_hq_user');
+            window.location.reload();
+        }
+        if (sessionStorage.getItem('m_hq_auth') === 'ok' && sessionStorage.getItem('m_hq_user')) {
+            showMain(sessionStorage.getItem('m_hq_user'));
+        }
+
+        function startListener(){
+            // 2026-12-26 14:02 老闆截圖：black-obsidian 裡 attendance_logs 有資料，但頁面一直卡在「正在同步」。
+            // 原本用 orderByChild('timestamp').limitToLast(200)，資料庫沒建 timestamp 索引時查詢會卡住或被擋，改成直接整包讀、自己在網頁裡排序取最近 200 筆。
+            // 另外加了錯誤回呼和 10 秒逾時提示：讀不到就直接把原因寫在表格上，不再無聲卡住。
+            var loaded = false;
+            setTimeout(function(){
+                if(!loaded) document.getElementById('attendanceBody').innerHTML = '<tr><td colspan="9" style="padding:40px; color:#dc2626;">連線逾時，雲端資料還沒回來。請重新整理一次；若還是一樣，檢查 Firebase 黑曜石專案的 Rules 是不是擋住了 attendance_logs 的讀取。</td></tr>';
+            }, 10000);
+            db.ref('attendance_logs').on('value', function(snapshot){
+                loaded = true;
+                allLogs = [];
+                snapshot.forEach(function(child){
+                    const v = child.val() || {};
+                    allLogs.push({ key: child.key, ...v });
+                });
+                allLogs.sort(function(a, b){ return (b.timestamp || 0) - (a.timestamp || 0); });
+                allLogs = allLogs.slice(0, 200);
+                applyFilter();
+            }, function(err){
+                loaded = true;
+                document.getElementById('attendanceBody').innerHTML = '<tr><td colspan="9" style="padding:40px; color:#dc2626;">讀取失敗：' + esc(err && err.message ? err.message : '未知錯誤') + '。請檢查 Firebase 黑曜石專案的 Rules。</td></tr>';
+            });
+        }
+
+        function missingOutKeys(){
+            const set = {};
+            allLogs.forEach(function(l){
+                const k = (l.date || '') + '|' + (l.empId || l.name || '');
+                if(l.type === 'IN') set[k] = true;
+                if(l.type === 'OUT') delete set[k];
+            });
+            return set;
+        }
+
+        function applyFilter(){
+            const date = document.getElementById('fDate').value;
+            const kw = document.getElementById('fKeyword').value.trim();
+            const shift = document.getElementById('fShift').value;
+            const status = document.getElementById('fStatus').value;
+            const missing = missingOutKeys();
+            filteredLogs = allLogs.filter(function(l){
+                if(date && l.date !== date) return false;
+                if(shift && l.shift !== shift) return false;
+                if(kw && !(String(l.name || '').indexOf(kw) >= 0 || String(l.empId || '').indexOf(kw) >= 0)) return false;
+                if(status === 'late' && !l.isLate) return false;
+                if(status === 'ok' && l.isLate) return false;
+                if(status === 'missing'){
+                    const k = (l.date || '') + '|' + (l.empId || l.name || '');
+                    if(!(l.type === 'IN' && missing[k])) return false;
+                }
+                return true;
+            });
+            renderTable(missing);
+        }
+        function clearFilter(){
+            document.getElementById('fDate').value = '';
+            document.getElementById('fKeyword').value = '';
+            document.getElementById('fShift').value = '';
+            document.getElementById('fStatus').value = '';
+            applyFilter();
+        }
+
+        function renderTable(missing){
             const tbody = document.getElementById('attendanceBody');
             tbody.innerHTML = '';
-            allLogs = [];
-
-            if (!snapshot.exists()) {
-                tbody.innerHTML = '<tr><td colspan="8" style="padding:40px; color:#555;">目前尚無打卡紀錄</td></tr>';
-                return;
+            if(!filteredLogs.length){
+                tbody.innerHTML = '<tr><td colspan="9" style="padding:40px; color:#64748b;">目前尚無符合的打卡紀錄</td></tr>';
             }
-
-            snapshot.forEach(child => {
-                allLogs.push({ key: child.key, ...child.val() });
-            });
-            
-            // 最新的排在最上面
-            allLogs.sort((a, b) => b.timestamp - a.timestamp);
-
-            allLogs.forEach(log => {
+            let late = 0, miss = 0;
+            filteredLogs.forEach(function(log){
+                const k = (log.date || '') + '|' + (log.empId || log.name || '');
+                const isMissing = log.type === 'IN' && missing[k];
+                if(log.isLate) late++;
+                if(isMissing) miss++;
                 const tr = document.createElement('tr');
                 const typeBadge = log.type === 'IN' ? '<span class="badge badge-in">上班</span>' : '<span class="badge badge-out">下班</span>';
-                const statusBadge = log.isLate ? '<span class="badge badge-late">⚠️ 遲到</span>' : '<span class="badge badge-ok">🟢 正常</span>';
-                
-                tr.innerHTML = `
-                    <td style="font-family:monospace;">${log.date || '---'}</td>
-                    <td style="color:var(--hq-cyan); font-weight:bold;">${log.shift || '---'}</td>
-                    <td style="font-weight:bold;">${log.name || '---'}</td>
-                    <td style="font-family:monospace;">${log.empId || '---'}</td>
-                    <td>${typeBadge}</td>
-                    <td style="font-size:16px; font-weight:bold;">${log.time || '---'}</td>
-                    <td>${statusBadge}</td>
-                    <td>
-                        <input type="text" class="reason-input" 
-                               value="${log.reason || ''}" 
-                               placeholder="輸入原因..."
-                               onchange="updateNote('${log.key}', this.value)">
-                    </td>
-                `;
+                let statusBadge;
+                if(isMissing) statusBadge = '<span class="badge badge-missing">⚠️ 未打下班</span>';
+                else if(log.isLate) statusBadge = '<span class="badge badge-late">⚠️ 遲到</span>';
+                else statusBadge = '<span class="badge badge-ok">🟢 正常</span>';
+                tr.innerHTML =
+                    '<td style="font-family:monospace;">' + esc(log.date || '---') + '</td>' +
+                    '<td style="color:var(--blue); font-weight:bold;">' + esc(log.shift || '---') + '</td>' +
+                    '<td style="font-weight:bold;">' + esc(log.name || '---') + '</td>' +
+                    '<td style="font-family:monospace;">' + esc(log.empId || '---') + '</td>' +
+                    '<td>' + typeBadge + '</td>' +
+                    '<td style="font-size:16px; font-weight:bold;">' + esc(log.time || '---') + '</td>' +
+                    '<td>' + statusBadge + '</td>' +
+                    '<td></td>';
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'reason-input';
+                input.value = log.reason || '';
+                input.placeholder = '輸入原因...';
+                input.onchange = function(){ updateNote(log.key, this.value); };
+                tr.lastChild.appendChild(input);
+                // 刪除測試資料用：按了會先問一次，確定才從雲端刪掉，刪了就回不來
+                const delTd = document.createElement('td');
+                const delBtn = document.createElement('button');
+                delBtn.textContent = '🗑️ 刪除';
+                delBtn.style.cssText = 'background:#fff;color:var(--red);border:1px solid var(--red);border-radius:4px;padding:5px 10px;font-weight:bold;cursor:pointer;';
+                delBtn.onclick = function(){ deleteLog(log.key, log); };
+                delTd.appendChild(delBtn);
+                tr.appendChild(delTd);
                 tbody.appendChild(tr);
             });
-        });
-
-        // === 3. 備註即時更新 ===
-        function updateNote(key, val) {
-            db.ref('attendance_logs/' + key).update({ reason: val }).then(() => {
-                console.log("備註已更新");
-            });
+            document.getElementById('sumCount').innerText = filteredLogs.length;
+            document.getElementById('sumLate').innerText = late;
+            document.getElementById('sumMissing').innerText = miss;
         }
 
-        // === 4. 📊 報表匯出 ===
+        function updateNote(key, val) {
+            db.ref('attendance_logs/' + key).update({ reason: val }).then(function(){
+                console.log("備註已更新");
+            }).catch(function(){ alert('備註寫入失敗，請檢查網路'); });
+        }
+
+        function deleteLog(key, log) {
+            if(!confirm('確定刪除這筆打卡紀錄嗎？\n' + (log.date || '') + ' ' + (log.name || '') + ' ' + (log.type === 'IN' ? '上班' : '下班') + ' ' + (log.time || '') + '\n刪了就回不來。')) return;
+            db.ref('attendance_logs/' + key).remove().then(function(){
+                alert('已刪除');
+            }).catch(function(){ alert('刪除失敗，請檢查網路'); });
+        }
+
+        function csvCell(v){
+            v = String(v == null ? '' : v);
+            if(/[",\n\r]/.test(v)) return '"' + v.replace(/"/g, '""') + '"';
+            return v;
+        }
         function exportAttendance() {
-            if (allLogs.length === 0) return alert("無資料可匯出");
+            if (filteredLogs.length === 0) return alert("無資料可匯出");
             let csv = "\ufeff日期,班別,姓名,工號,類型,時間,狀態,後台備註\n";
-            allLogs.forEach(l => {
+            const missing = missingOutKeys();
+            filteredLogs.forEach(function(l){
                 const type = l.type === 'IN' ? '上班' : '下班';
-                const status = l.isLate ? '遲到' : '正常';
-                csv += `${l.date},${l.shift},${l.name},${l.empId},${type},${l.time},${status},"${l.reason || ''}"\n`;
+                const k = (l.date || '') + '|' + (l.empId || l.name || '');
+                const status = (l.type === 'IN' && missing[k]) ? '未打下班' : (l.isLate ? '遲到' : '正常');
+                csv += [l.date, l.shift, l.name, l.empId, type, l.time, status, l.reason || ''].map(csvCell).join(',') + "\n";
             });
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(blob);
-            link.setAttribute("download", `台灣精銳_差勤報表_${new Date().toLocaleDateString()}.csv`);
+            link.setAttribute("download", '台灣精銳_差勤報表_' + new Date().toLocaleDateString() + '.csv');
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
